@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """
-Gera o episódio diário do podcast "Updates em Anestesia".
+Gera os episódios diários de dois podcasts separados:
+  - "Updates em Anestesia" (pasta "Updates em Anestesia", feed docs/feed.xml)
+  - "Notícias do Dia"      (pasta "News by Claude",       feed docs/noticias.xml)
 
-1. Procura no Google Drive os guiões do dia: notícias ("News by Claude") e anestesia
-   ("Updates em Anestesia"), ambos com títulos "AAAA-MM-DD — ...".
-2. Extrai as falas da Ana e do Rui, notícias primeiro e anestesia depois.
-3. Converte em áudio com o Azure Speech (vozes de português europeu) num só MP3.
-4. Publica o MP3 como "release" no GitHub e atualiza o feed RSS (docs/feed.xml).
+1. Procura no Google Drive os guiões do dia, com títulos "AAAA-MM-DD — ...".
+2. Extrai as falas da Ana e do Rui.
+3. Converte cada guião num MP3 com o Azure Speech (vozes de português europeu).
+4. Publica cada MP3 como "release" no GitHub e atualiza o feed RSS respetivo.
+O tema de anestesia tem prioridade no limite mensal de caracteres; se faltar margem,
+corta-se primeiro nas notícias.
 
 Variáveis de ambiente:
   AZURE_SPEECH_KEY, AZURE_SPEECH_REGION   chave e região do recurso Azure Speech
   GOOGLE_SA_JSON                           conteúdo JSON da conta de serviço Google
   DRIVE_FOLDER_ID                          ID da pasta "Updates em Anestesia"
   NEWS_FOLDER_ID                           ID da pasta "News by Claude" (opcional)
-  PODCAST_EMAIL                            email do dono do podcast (pedido pelo Spotify)
+  PODCAST_EMAIL                            opcional; só é publicado no feed se PUBLICAR_EMAIL=1
   GITHUB_REPOSITORY                        "utilizador/repositorio" (definido pelo GitHub)
   DATA_EPISODIO                            opcional, AAAA-MM-DD (por omissão: hoje em Lisboa)
   VOZ_ANA, VOZ_RUI                         opcionais (por omissão Raquel e Duarte)
+  VELOCIDADE_ANA, VELOCIDADE_RUI           opcionais (por omissão "+10%" e "0%")
   MODO_TESTE=1                             não chama Azure/Drive/GitHub (usa ficheiros locais)
 """
 import datetime as dt
@@ -38,11 +42,45 @@ from bs4 import BeautifulSoup
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 DOCS = RAIZ / "docs"
-EPISODIOS_JSON = RAIZ / "episodios.json"
 MAX_EPISODIOS_FEED = 60
+
+PODCASTS = {
+    "anestesia": {
+        "titulo": "Updates em Anestesia",
+        "descricao": ("Episódios diários (de segunda a sexta) sobre evidência e guidelines em "
+                      "anestesiologia, em diálogo entre a Ana e o Rui. Guiões e vozes gerados "
+                      "por IA; não substituem a leitura das fontes."),
+        "tag": "ep-",
+        "mp3": "updates-anestesia-{data}.mp3",
+        "json": RAIZ / "episodios.json",
+        "feed": "feed.xml",
+        "capa": "cover.jpg",
+        "categoria": ("Health & Fitness", "Medicine"),
+        "pasta_env": "DRIVE_FOLDER_ID",
+        "min_falas": 10,
+    },
+    "noticias": {
+        "titulo": "Notícias do Dia",
+        "descricao": ("Apanhado diário (de segunda a sexta) das notícias de Portugal e do mundo, "
+                      "do desporto e do ténis, em diálogo entre a Ana e o Rui. Guiões e vozes "
+                      "gerados por IA a partir de órgãos de comunicação social credíveis."),
+        "tag": "news-",
+        "mp3": "noticias-{data}.mp3",
+        "json": RAIZ / "noticias.json",
+        "feed": "noticias.xml",
+        "capa": "noticias-cover.jpg",
+        "categoria": ("News", "Daily News"),
+        "pasta_env": "NEWS_FOLDER_ID",
+        "min_falas": 6,
+    },
+}
 
 VOZ_ANA = os.environ.get("VOZ_ANA") or "pt-PT-RaquelNeural"
 VOZ_RUI = os.environ.get("VOZ_RUI") or "pt-PT-DuarteNeural"
+VELOCIDADE = {
+    "Ana": os.environ.get("VELOCIDADE_ANA") or "+10%",
+    "Rui": os.environ.get("VELOCIDADE_RUI") or "0%",
+}
 MODO_TESTE = os.environ.get("MODO_TESTE") == "1"
 LIMITE_MENSAL = int(os.environ.get("LIMITE_MENSAL") or 490000)
 
@@ -57,7 +95,7 @@ def caracteres(falas):
 
 def cortar_noticias(falas_news, limite):
     """Se as notícias não couberem no limite, corta falas a partir do fim,
-    mantendo a última (a transição para o tema de anestesia). A anestesia nunca é cortada."""
+    mantendo a última (a despedida). A anestesia nunca é cortada."""
     if caracteres(falas_news) <= limite:
         return falas_news
     if not falas_news:
@@ -71,7 +109,7 @@ def cortar_noticias(falas_news, limite):
         mantidas.append(f)
         resto -= len(f[1])
     if len(mantidas) < 4:
-        log("Margem insuficiente para as notícias este mês: o episódio fica só com a anestesia.")
+        log("Margem insuficiente para as notícias este mês: hoje não há episódio de notícias.")
         return []
     log(f"Notícias cortadas para caber no limite mensal: {len(mantidas) + 1} de {len(falas_news)} falas.")
     return mantidas + [transicao]
@@ -154,8 +192,11 @@ def ssml(bloco):
     partes = []
     for orador, texto in bloco:
         voz = VOZ_ANA if orador == "Ana" else VOZ_RUI
-        partes.append(f'<voice name="{voz}">{html.escape(texto, quote=False)}'
-                      f'<break time="350ms"/></voice>')
+        txt = html.escape(texto, quote=False)
+        vel = VELOCIDADE.get(orador, "0%")
+        if vel not in ("", "0%", "+0%"):
+            txt = f'<prosody rate="{vel}">{txt}</prosody>'
+        partes.append(f'<voice name="{voz}">{txt}<break time="350ms"/></voice>')
     return ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
             'xml:lang="pt-PT">' + "".join(partes) + "</speak>")
 
@@ -245,14 +286,13 @@ def url_base():
     return f"https://{dono.lower()}.github.io/{nome}/"
 
 
-def escrever_feed(episodios):
+def escrever_feed(cfg, episodios):
     ITS = "http://www.itunes.com/dtds/podcast-1.0.dtd"
     ET.register_namespace("itunes", ITS)
     ET.register_namespace("atom", "http://www.w3.org/2005/Atom")
     rss = ET.Element("rss", {"version": "2.0"})
     ch = ET.SubElement(rss, "channel")
     base = url_base()
-    email_dono = os.environ.get("PODCAST_EMAIL", "")
 
     def sub(pai, tag, texto=None, **attrs):
         el = ET.SubElement(pai, tag, attrs)
@@ -260,27 +300,27 @@ def escrever_feed(episodios):
             el.text = texto
         return el
 
-    sub(ch, "title", "Updates em Anestesia")
+    sub(ch, "title", cfg["titulo"])
     sub(ch, "link", base)
     sub(ch, "language", "pt-PT")
-    sub(ch, "description", "Episódios diários de 10 a 15 minutos sobre evidência e guidelines "
-                           "em anestesiologia, em diálogo. Guiões e vozes gerados por IA; "
-                           "não substituem a leitura das fontes.")
-    sub(ch, f"{{{ITS}}}author", "Updates em Anestesia")
+    sub(ch, "description", cfg["descricao"])
+    sub(ch, f"{{{ITS}}}author", cfg["titulo"])
     sub(ch, f"{{{ITS}}}explicit", "false")
     sub(ch, f"{{{ITS}}}type", "episodic")
-    sub(ch, f"{{{ITS}}}image", href=base + "cover.jpg")
+    sub(ch, f"{{{ITS}}}image", href=base + cfg["capa"])
     img = sub(ch, "image")
-    sub(img, "url", base + "cover.jpg")
-    sub(img, "title", "Updates em Anestesia")
+    sub(img, "url", base + cfg["capa"])
+    sub(img, "title", cfg["titulo"])
     sub(img, "link", base)
-    cat = sub(ch, f"{{{ITS}}}category", text="Health & Fitness")
-    sub(cat, f"{{{ITS}}}category", text="Medicine")
-    if email_dono:
+    cat = sub(ch, f"{{{ITS}}}category", text=cfg["categoria"][0])
+    sub(cat, f"{{{ITS}}}category", text=cfg["categoria"][1])
+    # O email só é publicado se for pedido (necessário apenas para diretórios como o Spotify).
+    email_dono = os.environ.get("PODCAST_EMAIL", "")
+    if email_dono and os.environ.get("PUBLICAR_EMAIL") == "1":
         dono = sub(ch, f"{{{ITS}}}owner")
-        sub(dono, f"{{{ITS}}}name", "Updates em Anestesia")
+        sub(dono, f"{{{ITS}}}name", cfg["titulo"])
         sub(dono, f"{{{ITS}}}email", email_dono)
-    sub(ch, "{http://www.w3.org/2005/Atom}link", href=base + "feed.xml",
+    sub(ch, "{http://www.w3.org/2005/Atom}link", href=base + cfg["feed"],
         rel="self", type="application/rss+xml")
 
     for ep in episodios[:MAX_EPISODIOS_FEED]:
@@ -295,81 +335,102 @@ def escrever_feed(episodios):
 
     DOCS.mkdir(exist_ok=True)
     ET.indent(rss)
-    ET.ElementTree(rss).write(DOCS / "feed.xml", encoding="utf-8", xml_declaration=True)
+    ET.ElementTree(rss).write(DOCS / cfg["feed"], encoding="utf-8", xml_declaration=True)
 
 
 # ---------------------------------------------------------------- principal
-def main():
-    lisboa = ZoneInfo("Europe/Lisbon")
-    data_str = (os.environ.get("DATA_EPISODIO") or "").strip() or dt.datetime.now(lisboa).strftime("%Y-%m-%d")
-    tag = f"ep-{data_str}"
-    log(f"Episódio de {data_str}")
+def ler_episodios(cfg):
+    return json.loads(cfg["json"].read_text()) if cfg["json"].exists() else []
 
-    if release_existe(tag):
-        log("Este episódio já foi publicado. Nada a fazer.")
-        return 0
 
-    # O guião de anestesia é guardado depois do das notícias: quando existe, os dois estão prontos.
-    titulo_doc, html_doc = obter_guiao_html(os.environ["DRIVE_FOLDER_ID"], data_str)
-    if not html_doc:
-        log("Ainda não há guião de anestesia para esta data. Tento na próxima execução.")
-        return 0
-
-    falas, area, pontos = extrair(html_doc)
-    if len(falas) < 10:
-        log(f"Só encontrei {len(falas)} falas no guião de anestesia — formato inesperado.")
-        return 1
-    log(f"«{titulo_doc}»: {len(falas)} falas, {sum(len(t) for _, t in falas)} caracteres.")
-
-    falas_news = []
-    titulo_news, html_news = (None, None)
-    if os.environ.get("NEWS_FOLDER_ID"):
-        titulo_news, html_news = obter_guiao_html(os.environ["NEWS_FOLDER_ID"], data_str, "-noticias")
-    if html_news:
-        falas_news, _, _ = extrair(html_news)
-        log(f"«{titulo_news}»: {len(falas_news)} falas, {caracteres(falas_news)} caracteres.")
-    else:
-        log("Não encontrei o guião de notícias de hoje; o episódio fica só com o tema de anestesia.")
-
-    # Limite mensal de caracteres (escalão gratuito do Azure: 500 000/mês).
-    episodios = json.loads(EPISODIOS_JSON.read_text()) if EPISODIOS_JSON.exists() else []
-    usado = sum(e.get("caracteres", 0) for e in episodios
-                if e["tag"] != tag and e["tag"][3:10] == data_str[:7])
-    disponivel = LIMITE_MENSAL - usado
-    log(f"Caracteres já usados este mês: {usado}; disponíveis: {disponivel}.")
-    if caracteres(falas) > disponivel:
-        log("Não há caracteres suficientes este mês nem para o tema de anestesia. Sem áudio hoje.")
-        return 0
-    falas_news = cortar_noticias(falas_news, disponivel - caracteres(falas))
-
-    segmentos = ([falas_news] if falas_news else []) + [falas]
-    total_chars = sum(caracteres(s) for s in segmentos)
-
+def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa):
+    """Gera o MP3, publica-o e atualiza o JSON e o feed do podcast. Devolve os caracteres usados."""
+    tag = cfg["tag"] + data_str
     with tempfile.TemporaryDirectory() as tmp:
-        mp3 = pathlib.Path(tmp) / f"updates-anestesia-{data_str}.mp3"
-        gerar_mp3(segmentos, mp3)
+        mp3 = pathlib.Path(tmp) / cfg["mp3"].format(data=data_str)
+        gerar_mp3([falas], mp3)
         dur = duracao_segundos(mp3)
         tamanho = mp3.stat().st_size
-        log(f"Áudio: {dur // 60} min {dur % 60} s, {tamanho / 1e6:.1f} MB")
+        log(f"[{cfg['titulo']}] Áudio: {dur // 60} min {dur % 60} s, {tamanho / 1e6:.1f} MB")
         url = publicar_release(tag, titulo_doc, mp3)
 
-    episodios = [e for e in episodios if e["tag"] != tag]
-    descricao = (("Notícias do dia (atualidade e desporto) + " if len(segmentos) > 1 else "")
-                 + (area + "\n\n" if area else "\n\n") + " ".join(pontos))
-    data_pub = dt.datetime.now(lisboa)
+    episodios = [e for e in ler_episodios(cfg) if e["tag"] != tag]
     episodios.insert(0, {
         "tag": tag,
         "titulo": titulo_doc,
         "descricao": descricao.strip() or titulo_doc,
-        "pubDate": email.utils.format_datetime(data_pub),
+        "pubDate": email.utils.format_datetime(dt.datetime.now(lisboa)),
         "url": url,
         "bytes": tamanho,
         "duracao": dur,
-        "caracteres": total_chars,
+        "caracteres": caracteres(falas),
     })
-    EPISODIOS_JSON.write_text(json.dumps(episodios, ensure_ascii=False, indent=2))
-    escrever_feed(episodios)
-    log("Feed atualizado.")
+    cfg["json"].write_text(json.dumps(episodios, ensure_ascii=False, indent=2))
+    escrever_feed(cfg, episodios)
+    log(f"[{cfg['titulo']}] Feed atualizado.")
+    return caracteres(falas)
+
+
+def main():
+    lisboa = ZoneInfo("Europe/Lisbon")
+    data_str = (os.environ.get("DATA_EPISODIO") or "").strip() or dt.datetime.now(lisboa).strftime("%Y-%m-%d")
+    log(f"Episódios de {data_str}")
+    anest, news = PODCASTS["anestesia"], PODCASTS["noticias"]
+
+    feito_anest = release_existe(anest["tag"] + data_str)
+    feito_news = release_existe(news["tag"] + data_str)
+    if feito_anest and feito_news:
+        log("Os dois episódios de hoje já foram publicados. Nada a fazer.")
+        return 0
+
+    # O guião de anestesia é guardado depois do das notícias: quando existe, os dois estão prontos.
+    titulo_doc, html_doc = obter_guiao_html(os.environ[anest["pasta_env"]], data_str)
+    if not html_doc:
+        log("Ainda não há guião de anestesia para esta data. Tento na próxima execução.")
+        return 0
+
+    # Limite mensal de caracteres (escalão gratuito do Azure: 500 000/mês), somando os dois podcasts.
+    hoje = {anest["tag"] + data_str, news["tag"] + data_str}
+    usado = sum(e.get("caracteres", 0)
+                for cfg in (anest, news) for e in ler_episodios(cfg)
+                if e["tag"] not in hoje and e["tag"].split("-", 1)[1][:7] == data_str[:7])
+    disponivel = LIMITE_MENSAL - usado
+    log(f"Caracteres já usados este mês: {usado}; disponíveis: {disponivel}.")
+
+    # 1) Anestesia (prioritária)
+    if feito_anest:
+        log("O episódio de anestesia de hoje já existe.")
+    else:
+        falas, area, pontos = extrair(html_doc)
+        if len(falas) < anest["min_falas"]:
+            log(f"Só encontrei {len(falas)} falas no guião de anestesia — formato inesperado.")
+            return 1
+        log(f"«{titulo_doc}»: {len(falas)} falas, {caracteres(falas)} caracteres.")
+        if caracteres(falas) > disponivel:
+            log("Não há caracteres suficientes este mês para o tema de anestesia. Sem áudio hoje.")
+            return 0
+        descricao = (area + "\n\n" if area else "") + " ".join(pontos)
+        disponivel -= publicar_episodio(anest, data_str, titulo_doc, falas, descricao, lisboa)
+
+    # 2) Notícias (com o que sobrar do limite)
+    if feito_news:
+        log("O episódio de notícias de hoje já existe.")
+        return 0
+    titulo_news, html_news = obter_guiao_html(os.environ.get(news["pasta_env"], ""), data_str, "-noticias") \
+        if os.environ.get(news["pasta_env"]) else (None, None)
+    if not html_news:
+        log("Não encontrei o guião de notícias de hoje; hoje não há episódio de notícias.")
+        return 0
+    falas_news, area_news, _ = extrair(html_news)
+    log(f"«{titulo_news}»: {len(falas_news)} falas, {caracteres(falas_news)} caracteres.")
+    if len(falas_news) < news["min_falas"]:
+        log("Guião de notícias com formato inesperado; hoje não há episódio de notícias.")
+        return 0
+    falas_news = cortar_noticias(falas_news, disponivel)
+    if not falas_news:
+        return 0
+    publicar_episodio(news, data_str, titulo_news, falas_news,
+                      area_news or "Notícias do dia: atualidade, desporto e ténis.", lisboa)
     return 0
 
 
