@@ -1,0 +1,63 @@
+name: Episódio diário
+
+on:
+  schedule:
+    # De segunda a sexta (ao fim de semana os guiões são só para ler), de 15 em 15 minutos
+    # entre as 05:00 e as 07:45 UTC (06:00–08:45 em Lisboa no verão, 05:00–07:45 no inverno).
+    # Se o guião do dia ainda não existir, ou se o episódio já estiver publicado, sai sem fazer nada.
+    - cron: "*/15 5-7 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "Data do guião (AAAA-MM-DD). Vazio = hoje."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: episodio
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: |
+          pip install -r requirements.txt
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Gerar e publicar episódio
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          DRIVE_FOLDER_ID: ${{ vars.DRIVE_FOLDER_ID || '1hC8MrlZvz4XqrB-G4RpshvjW-HugFyKG' }}
+          NEWS_FOLDER_ID: ${{ vars.NEWS_FOLDER_ID || '1Twd613ddA4pKRTM3OLHguNVnRrzaqTwR' }}
+          PODCAST_EMAIL: ${{ vars.PODCAST_EMAIL }}
+          VOZ_ANA: ${{ vars.VOZ_ANA }}
+          VOZ_RUI: ${{ vars.VOZ_RUI }}
+          DATA_EPISODIO: ${{ github.event.inputs.data }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/gerar_episodio.py
+
+      - name: Guardar feed atualizado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/feed.xml episodios.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações ao feed."
+          else
+            git commit -m "Episódio $(date -u +%F)"
+            git push
+          fi
