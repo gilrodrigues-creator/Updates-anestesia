@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0">
+  <channel>
+    <title>Updates em Anestesia</title>
+    <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
+    <language>pt-PT</language>
+    <description>Episódios diários de 10 a 15 minutos sobre evidência e guidelines em anestesiologia, em diálogo. Guiões e vozes gerados por IA; não substituem a leitura das fontes.</description>
+    <itunes:author>Updates em Anestesia</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <itunes:image href="https://gilrodrigues-creator.github.io/updates-anestesia/cover.jpg" />
+    <image>
+      <url>https://gilrodrigues-creator.github.io/updates-anestesia/cover.jpg</url>
+      <title>Updates em Anestesia</title>
+      <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
+    </image>
+    <itunes:category text="Health &amp; Fitness">
+      <itunes:category text="Medicine" />
+    </itunes:category>
+    <itunes:owner>
+      <itunes:name>Updates em Anestesia</itunes:name>
+      <itunes:email>gilrodrigues.anestesiologia@gmail.com</itunes:email>
+    </itunes:owner>
+    <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>2026-12-08 — Bloqueio neuromuscular profundo na laparoscopia: o ensaio EURO-relax</title>
+      <description>Notícias do dia (atualidade e desporto) + Farmacologia / anestesia geral · estudo novo (RCT multicêntrico)</description>
+      <guid isPermaLink="false">ep-2026-12-08</guid>
+      <pubDate>Tue, 08 Dec 2026 11:05:45 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-08/updates-anestesia-2026-12-08.mp3" length="15559820" type="audio/mpeg" />
+      <itunes:duration>1296</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+  </channel>
+</rss>
