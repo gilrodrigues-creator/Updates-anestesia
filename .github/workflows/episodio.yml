@@ -46,18 +46,21 @@ jobs:
           PODCAST_EMAIL: ${{ vars.PODCAST_EMAIL }}
           VOZ_ANA: ${{ vars.VOZ_ANA }}
           VOZ_RUI: ${{ vars.VOZ_RUI }}
+          VELOCIDADE_ANA: ${{ vars.VELOCIDADE_ANA }}
+          VELOCIDADE_RUI: ${{ vars.VELOCIDADE_RUI }}
+          PUBLICAR_EMAIL: ${{ vars.PUBLICAR_EMAIL }}
           DATA_EPISODIO: ${{ github.event.inputs.data }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/gerar_episodio.py
 
-      - name: Guardar feed atualizado
+      - name: Guardar feeds atualizados
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/feed.xml episodios.json
+          git add -A docs *.json
           if git diff --cached --quiet; then
             echo "Sem alterações ao feed."
           else
-            git commit -m "Episódio $(date -u +%F)"
+            git commit -m "Episódios $(date -u +%F)"
             git push
           fi
