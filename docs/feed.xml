@@ -27,5 +27,16 @@
       <itunes:duration>872</itunes:duration>
       <itunes:explicit>false</itunes:explicit>
     </item>
+    <item>
+      <title>2026-12-08 — Bloqueio neuromuscular profundo na laparoscopia: o ensaio EURO-relax</title>
+      <description>Farmacologia / anestesia geral · estudo novo (RCT multicêntrico)
+
+Guião e referências: https://docs.google.com/document/d/1mBYDy2tzLz6THCzVvR_UggNDAoIMUkHY9ZtxaZz50X4/edit</description>
+      <guid isPermaLink="false">ep-2026-12-08</guid>
+      <pubDate>Tue, 08 Dec 2026 07:00:00 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-08/updates-anestesia-2026-12-08.mp3" length="10293452" type="audio/mpeg" />
+      <itunes:duration>857</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
   </channel>
 </rss>
