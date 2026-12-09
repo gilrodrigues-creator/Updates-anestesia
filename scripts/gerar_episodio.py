@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """
-Gera os episódios diários de dois podcasts separados:
+Gera os episódios de dois podcasts separados:
   - "Updates em Anestesia" (pasta "Updates em Anestesia", feed docs/feed.xml)
   - "Notícias do Dia"      (pasta "News by Claude",       feed docs/noticias.xml)
+e ainda os episódios "On demand" (subpasta "On demand", no feed de anestesia).
 
-1. Procura no Google Drive os guiões do dia, com títulos "AAAA-MM-DD — ...".
+1. Procura no Google Drive os guiões do dia, com títulos "AAAA-MM-DD — ...",
+   e os guiões novos da subpasta "On demand" (títulos sem data).
 2. Extrai as falas da Ana e do Rui.
-3. Converte cada guião num MP3 com o Azure Speech (vozes de português europeu).
+3. Converte cada guião num MP3, com vozes de português europeu:
+   - de segunda a sexta: Azure Speech (escalão gratuito, 500 000 caracteres/mês);
+   - ao sábado, ao domingo e nos episódios On demand: Google Cloud Text-to-Speech,
+     vozes WaveNet (escalão gratuito, 4 milhões de caracteres/mês).
 4. Publica cada MP3 como "release" no GitHub e atualiza o feed RSS respetivo.
-O tema de anestesia tem prioridade no limite mensal de caracteres; se faltar margem,
+No Azure, o tema de anestesia tem prioridade no limite mensal; se faltar margem,
 corta-se primeiro nas notícias.
 
 Variáveis de ambiente:
@@ -19,7 +24,11 @@ Variáveis de ambiente:
   PODCAST_EMAIL                            opcional; só é publicado no feed se PUBLICAR_EMAIL=1
   GITHUB_REPOSITORY                        "utilizador/repositorio" (definido pelo GitHub)
   DATA_EPISODIO                            opcional, AAAA-MM-DD (por omissão: hoje em Lisboa)
-  VOZ_ANA, VOZ_RUI                         opcionais (por omissão Raquel e Duarte)
+  VOZ_ANA, VOZ_RUI                         opcionais, vozes Azure (por omissão Raquel e Duarte)
+  VOZ_ANA_GOOGLE, VOZ_RUI_GOOGLE           opcionais, vozes Google (por omissão: a primeira
+                                           voz WaveNet pt-PT feminina e masculina)
+  ON_DEMAND_FOLDER_ID                      ID da subpasta "On demand" (opcional)
+  LIMITE_MENSAL_GOOGLE                     opcional (por omissão 3 500 000 caracteres)
   VELOCIDADE_ANA, VELOCIDADE_RUI           opcionais (por omissão "+10%" e "0%")
   MODO_TESTE=1                             não chama Azure/Drive/GitHub (usa ficheiros locais)
 """
@@ -47,7 +56,7 @@ MAX_EPISODIOS_FEED = 60
 PODCASTS = {
     "anestesia": {
         "titulo": "Updates em Anestesia",
-        "descricao": ("Episódios diários (de segunda a sexta) sobre evidência e guidelines em "
+        "descricao": ("Episódios diários e On demand sobre evidência e guidelines em "
                       "anestesiologia, em diálogo entre a Ana e o Rui. Guiões e vozes gerados "
                       "por IA; não substituem a leitura das fontes."),
         "tag": "ep-",
@@ -61,7 +70,7 @@ PODCASTS = {
     },
     "noticias": {
         "titulo": "Notícias do Dia",
-        "descricao": ("Apanhado diário (de segunda a sexta) das notícias de Portugal e do mundo, "
+        "descricao": ("Apanhado diário das notícias de Portugal e do mundo, "
                       "do desporto e do ténis, em diálogo entre a Ana e o Rui. Guiões e vozes "
                       "gerados por IA a partir de órgãos de comunicação social credíveis."),
         "tag": "news-",
@@ -81,8 +90,13 @@ VELOCIDADE = {
     "Ana": os.environ.get("VELOCIDADE_ANA") or "+10%",
     "Rui": os.environ.get("VELOCIDADE_RUI") or "0%",
 }
+VOZ_GOOGLE = {"Ana": os.environ.get("VOZ_ANA_GOOGLE") or "",
+              "Rui": os.environ.get("VOZ_RUI_GOOGLE") or ""}
 MODO_TESTE = os.environ.get("MODO_TESTE") == "1"
 LIMITE_MENSAL = int(os.environ.get("LIMITE_MENSAL") or 490000)
+LIMITE_MENSAL_GOOGLE = int(os.environ.get("LIMITE_MENSAL_GOOGLE") or 3500000)
+ON_DEMAND_FOLDER_ID = os.environ.get("ON_DEMAND_FOLDER_ID") or ""
+MAX_ON_DEMAND_POR_EXECUCAO = 2
 
 
 def log(msg):
@@ -117,6 +131,7 @@ def cortar_noticias(falas_news, limite):
 
 # ---------------------------------------------------------------- Google Drive
 _DRIVE = None
+_ULTIMO_ID = {}  # título do guião -> id do Google Doc
 
 
 def _drive():
@@ -147,8 +162,39 @@ def obter_guiao_html(pasta, data_str, sufixo_teste=""):
     if not ficheiros:
         return None, None
     f = ficheiros[0]
-    conteudo = drive.files().export(fileId=f["id"], mimeType="text/html").execute()
-    return f["name"], conteudo.decode("utf-8")
+    _ULTIMO_ID[f["name"]] = f["id"]
+    return f["name"], exportar_html(f["id"])
+
+
+def listar_on_demand(pasta):
+    """Devolve [(id, titulo)] dos Google Docs da pasta On demand, do mais antigo para o mais recente."""
+    if MODO_TESTE or not pasta:
+        return []
+    q = (f"'{pasta}' in parents and trashed = false and "
+         "mimeType = 'application/vnd.google-apps.document'")
+    res = _drive().files().list(q=q, fields="files(id,name,createdTime)",
+                                orderBy="createdTime", pageSize=100).execute()
+    return [(f["id"], f["name"]) for f in res.get("files", [])]
+
+
+def exportar_html(file_id):
+    return _drive().files().export(fileId=file_id, mimeType="text/html").execute().decode("utf-8")
+
+
+def link_resumo(pasta, titulo_doc):
+    """Procura na pasta o resumo em PDF do episódio ("<título> — Resumo") e devolve o link."""
+    if MODO_TESTE or not pasta:
+        return ""
+    nome = titulo_doc.replace("'", "\\'")
+    q = (f"'{pasta}' in parents and trashed = false and mimeType = 'application/pdf' "
+         f"and name contains '{nome}'")
+    try:
+        res = _drive().files().list(q=q, fields="files(id,name)").execute()
+    except Exception as e:  # o resumo é opcional
+        log(f"Não consegui procurar o resumo: {e}")
+        return ""
+    fs = res.get("files", [])
+    return f"https://drive.google.com/file/d/{fs[0]['id']}/view" if fs else ""
 
 
 def extrair(html_doc):
@@ -230,7 +276,109 @@ def sintetizar(bloco, destino):
     raise RuntimeError("Falha repetida no Azure Speech")
 
 
-def gerar_mp3(segmentos, saida, pausa_s=2):
+# ---------------------------------------------------------------- Google TTS (WaveNet)
+_GSESSAO = None
+
+
+def _google_sessao():
+    global _GSESSAO
+    if _GSESSAO is None:
+        from google.auth.transport.requests import AuthorizedSession
+        from google.oauth2 import service_account
+
+        info = json.loads(os.environ["GOOGLE_SA_JSON"])
+        cred = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        _GSESSAO = AuthorizedSession(cred)
+    return _GSESSAO
+
+
+def vozes_google():
+    """Preenche as vozes Google em falta com a primeira voz WaveNet pt-PT de cada género."""
+    if all(VOZ_GOOGLE.values()):
+        return VOZ_GOOGLE
+    r = _google_sessao().get("https://texttospeech.googleapis.com/v1/voices",
+                             params={"languageCode": "pt-PT"}, timeout=60)
+    r.raise_for_status()
+    wavenet = sorted((v for v in r.json().get("voices", []) if "Wavenet" in v["name"]),
+                     key=lambda v: v["name"])
+    for orador, genero in (("Ana", "FEMALE"), ("Rui", "MALE")):
+        if not VOZ_GOOGLE[orador]:
+            opcoes = [v["name"] for v in wavenet if v.get("ssmlGender") == genero]
+            if not opcoes:
+                raise RuntimeError(f"Não há voz WaveNet pt-PT {genero} disponível.")
+            VOZ_GOOGLE[orador] = opcoes[0]
+    log(f"Vozes Google: Ana = {VOZ_GOOGLE['Ana']}, Rui = {VOZ_GOOGLE['Rui']}")
+    return VOZ_GOOGLE
+
+
+def _taxa(vel):
+    """'+10%' -> 1.10; '0%' -> 1.0"""
+    m = re.match(r"^\s*([+-]?\d+(?:\.\d+)?)\s*%\s*$", vel or "")
+    return round(1 + float(m.group(1)) / 100, 2) if m else 1.0
+
+
+def _partir_texto(texto, max_bytes=4500):
+    """A API aceita até 5000 bytes por pedido: parte o texto por frases se for preciso."""
+    if len(texto.encode("utf-8")) <= max_bytes:
+        return [texto]
+    partes, atual = [], ""
+    for frase in re.split(r"(?<=[.!?…])\s+", texto):
+        cand = (atual + " " + frase).strip()
+        if atual and len(cand.encode("utf-8")) > max_bytes:
+            partes.append(atual)
+            atual = frase
+        else:
+            atual = cand
+    if atual:
+        partes.append(atual)
+    return partes
+
+
+def sintetizar_google(bloco, destino):
+    if MODO_TESTE:
+        return sintetizar(bloco, destino)
+    vozes = vozes_google()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        pausa = tmp / "pausa.mp3"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "anullsrc=r=24000:cl=mono", "-t", "0.35", "-b:a", "96k", str(pausa)],
+                       check=True)
+        partes = []
+        for i, (orador, texto) in enumerate(bloco):
+            for j, pedaco in enumerate(_partir_texto(texto)):
+                corpo = {
+                    "input": {"text": pedaco},
+                    "voice": {"languageCode": "pt-PT", "name": vozes[orador]},
+                    "audioConfig": {"audioEncoding": "MP3", "sampleRateHertz": 24000,
+                                    "speakingRate": _taxa(VELOCIDADE.get(orador, "0%"))},
+                }
+                for tentativa in range(5):
+                    r = _google_sessao().post("https://texttospeech.googleapis.com/v1/text:synthesize",
+                                              json=corpo, timeout=120)
+                    if r.status_code == 200:
+                        break
+                    log(f"Google TTS respondeu {r.status_code}: {r.text[:300]}")
+                    if r.status_code in (429, 500, 502, 503, 504):
+                        time.sleep(10 * (tentativa + 1))
+                        continue
+                    r.raise_for_status()
+                else:
+                    raise RuntimeError("Falha repetida no Google Text-to-Speech")
+                import base64
+                p = tmp / f"f{i:03d}_{j}.mp3"
+                p.write_bytes(base64.b64decode(r.json()["audioContent"]))
+                partes.append(p)
+            partes.append(pausa)
+        lista = tmp / "lista.txt"
+        lista.write_text("".join(f"file '{p}'\n" for p in partes))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
+                        "-i", str(lista), "-ar", "24000", "-ac", "1",
+                        "-c:a", "libmp3lame", "-b:a", "96k", str(destino)], check=True)
+
+
+def gerar_mp3(segmentos, saida, pausa_s=2, motor="azure"):
     """segmentos = [lista de falas, ...]; junta-os por ordem com uma pausa entre eles."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
@@ -245,7 +393,7 @@ def gerar_mp3(segmentos, saida, pausa_s=2):
             for bloco in blocos_ssml(falas):
                 p = tmp / f"parte{i:03d}.mp3"
                 log(f"A sintetizar segmento {s + 1}, bloco {i + 1} ({len(bloco)} falas)…")
-                sintetizar(bloco, p)
+                (sintetizar_google if motor == "google" else sintetizar)(bloco, p)
                 partes.append(p)
                 i += 1
         lista = tmp / "lista.txt"
@@ -343,12 +491,13 @@ def ler_episodios(cfg):
     return json.loads(cfg["json"].read_text()) if cfg["json"].exists() else []
 
 
-def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa):
+def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa, motor="azure",
+                      tag=None, nome_mp3=None):
     """Gera o MP3, publica-o e atualiza o JSON e o feed do podcast. Devolve os caracteres usados."""
-    tag = cfg["tag"] + data_str
+    tag = tag or cfg["tag"] + data_str
     with tempfile.TemporaryDirectory() as tmp:
-        mp3 = pathlib.Path(tmp) / cfg["mp3"].format(data=data_str)
-        gerar_mp3([falas], mp3)
+        mp3 = pathlib.Path(tmp) / (nome_mp3 or cfg["mp3"].format(data=data_str))
+        gerar_mp3([falas], mp3, motor=motor)
         dur = duracao_segundos(mp3)
         tamanho = mp3.stat().st_size
         log(f"[{cfg['titulo']}] Áudio: {dur // 60} min {dur % 60} s, {tamanho / 1e6:.1f} MB")
@@ -364,6 +513,8 @@ def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa):
         "bytes": tamanho,
         "duracao": dur,
         "caracteres": caracteres(falas),
+        "motor": motor,
+        "mes": dt.datetime.now(lisboa).strftime("%Y-%m"),
     })
     cfg["json"].write_text(json.dumps(episodios, ensure_ascii=False, indent=2))
     escrever_feed(cfg, episodios)
@@ -371,31 +522,54 @@ def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa):
     return caracteres(falas)
 
 
-def main():
-    lisboa = ZoneInfo("Europe/Lisbon")
-    data_str = (os.environ.get("DATA_EPISODIO") or "").strip() or dt.datetime.now(lisboa).strftime("%Y-%m-%d")
-    log(f"Episódios de {data_str}")
+def usado_no_mes(mes, motor, excluir=()):
+    """Caracteres já usados no mês por um motor ("azure" ou "google"), somando os dois podcasts.
+    Os episódios antigos, sem o campo "motor", foram todos feitos com o Azure."""
+    total = 0
+    for cfg in PODCASTS.values():
+        for e in ler_episodios(cfg):
+            if e["tag"] in excluir:
+                continue
+            e_mes = e.get("mes") or e["tag"].split("-", 1)[1][:7]
+            if e_mes == mes and e.get("motor", "azure") == motor:
+                total += e.get("caracteres", 0)
+    return total
+
+
+def descricao_com_links(texto, titulo_doc, pasta):
+    linhas = [texto.strip()] if texto.strip() else []
+    resumo = link_resumo(pasta, titulo_doc)
+    if resumo:
+        linhas.append(f"Resumo do episódio (apresentação): {resumo}")
+    doc_id = _ULTIMO_ID.get(titulo_doc)
+    if doc_id:
+        linhas.append(f"Guião e referências: https://docs.google.com/document/d/{doc_id}/edit")
+    return "\n\n".join(linhas) or titulo_doc
+
+
+def episodios_diarios(data_str, lisboa):
     anest, news = PODCASTS["anestesia"], PODCASTS["noticias"]
+    fim_de_semana = dt.date.fromisoformat(data_str).weekday() >= 5
+    motor = "google" if fim_de_semana else "azure"
 
     feito_anest = release_existe(anest["tag"] + data_str)
     feito_news = release_existe(news["tag"] + data_str)
     if feito_anest and feito_news:
-        log("Os dois episódios de hoje já foram publicados. Nada a fazer.")
+        log("Os dois episódios de hoje já foram publicados.")
         return 0
 
     # O guião de anestesia é guardado depois do das notícias: quando existe, os dois estão prontos.
-    titulo_doc, html_doc = obter_guiao_html(os.environ[anest["pasta_env"]], data_str)
+    pasta_anest = os.environ[anest["pasta_env"]]
+    titulo_doc, html_doc = obter_guiao_html(pasta_anest, data_str)
     if not html_doc:
         log("Ainda não há guião de anestesia para esta data. Tento na próxima execução.")
         return 0
 
-    # Limite mensal de caracteres (escalão gratuito do Azure: 500 000/mês), somando os dois podcasts.
     hoje = {anest["tag"] + data_str, news["tag"] + data_str}
-    usado = sum(e.get("caracteres", 0)
-                for cfg in (anest, news) for e in ler_episodios(cfg)
-                if e["tag"] not in hoje and e["tag"].split("-", 1)[1][:7] == data_str[:7])
-    disponivel = LIMITE_MENSAL - usado
-    log(f"Caracteres já usados este mês: {usado}; disponíveis: {disponivel}.")
+    limite = LIMITE_MENSAL_GOOGLE if motor == "google" else LIMITE_MENSAL
+    usado = usado_no_mes(data_str[:7], motor, excluir=hoje)
+    disponivel = limite - usado
+    log(f"Motor de voz: {motor}. Caracteres já usados este mês: {usado}; disponíveis: {disponivel}.")
 
     # 1) Anestesia (prioritária)
     if feito_anest:
@@ -409,8 +583,9 @@ def main():
         if caracteres(falas) > disponivel:
             log("Não há caracteres suficientes este mês para o tema de anestesia. Sem áudio hoje.")
             return 0
-        descricao = (area + "\n\n" if area else "") + " ".join(pontos)
-        disponivel -= publicar_episodio(anest, data_str, titulo_doc, falas, descricao, lisboa)
+        descricao = descricao_com_links((area + "\n\n" if area else "") + " ".join(pontos),
+                                        titulo_doc, pasta_anest)
+        disponivel -= publicar_episodio(anest, data_str, titulo_doc, falas, descricao, lisboa, motor)
 
     # 2) Notícias (com o que sobrar do limite)
     if feito_news:
@@ -430,8 +605,55 @@ def main():
     if not falas_news:
         return 0
     publicar_episodio(news, data_str, titulo_news, falas_news,
-                      area_news or "Notícias do dia: atualidade, desporto e ténis.", lisboa)
+                      area_news or "Notícias do dia: atualidade, desporto e ténis.", lisboa, motor)
     return 0
+
+
+def episodios_on_demand(lisboa):
+    """Publica, no feed de anestesia, os guiões novos da subpasta On demand (vozes Google)."""
+    if not ON_DEMAND_FOLDER_ID:
+        return 0
+    anest = PODCASTS["anestesia"]
+    ja_feitos = {e["tag"] for e in ler_episodios(anest)}
+    novos = [(i, t) for i, t in listar_on_demand(ON_DEMAND_FOLDER_ID) if "od-" + i not in ja_feitos]
+    if not novos:
+        return 0
+    mes = dt.datetime.now(lisboa).strftime("%Y-%m")
+    codigo = 0
+    for file_id, titulo in novos[:MAX_ON_DEMAND_POR_EXECUCAO]:
+        tag = "od-" + file_id
+        if release_existe(tag):
+            continue
+        falas, area, pontos = extrair(exportar_html(file_id))
+        if len(falas) < anest["min_falas"]:
+            log(f"On demand «{titulo}»: só {len(falas)} falas — formato inesperado; ignorado.")
+            codigo = 1
+            continue
+        disponivel = LIMITE_MENSAL_GOOGLE - usado_no_mes(mes, "google")
+        if caracteres(falas) > disponivel:
+            log(f"On demand «{titulo}»: sem margem no Google este mês ({disponivel} caracteres).")
+            break
+        titulo_ep = titulo if titulo.lower().startswith("on demand") else f"On demand — {titulo}"
+        _ULTIMO_ID[titulo] = file_id
+        descricao = descricao_com_links((area + "\n\n" if area else "") + " ".join(pontos),
+                                        titulo, ON_DEMAND_FOLDER_ID)
+        log(f"On demand «{titulo}»: {len(falas)} falas, {caracteres(falas)} caracteres.")
+        publicar_episodio(anest, mes, titulo_ep, falas, descricao, lisboa, "google",
+                          tag=tag, nome_mp3=f"on-demand-{file_id[:16]}.mp3")
+    return codigo
+
+
+def main():
+    lisboa = ZoneInfo("Europe/Lisbon")
+    data_str = (os.environ.get("DATA_EPISODIO") or "").strip() or dt.datetime.now(lisboa).strftime("%Y-%m-%d")
+    log(f"Episódios de {data_str}")
+    codigo = episodios_diarios(data_str, lisboa)
+    try:
+        codigo = max(codigo, episodios_on_demand(lisboa))
+    except Exception as e:
+        log(f"Erro nos episódios On demand: {e}")
+        codigo = 1
+    return codigo
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 # Updates em Anestesia — áudio e feed automáticos
 
-De segunda a sexta, depois de os guiões aparecerem no Google Drive, este repositório faz o seguinte. Ao fim de semana os guiões continuam a ser escritos, mas são só para ler e não há áudio.
+Todos os dias, depois de os guiões aparecerem no Google Drive, este repositório faz o seguinte. De segunda a sexta as vozes são do Azure Speech; ao sábado e ao domingo, do Google Cloud Text-to-Speech (vozes WaveNet), para não gastar o limite gratuito do Azure.
+
+Além disso, os guiões guardados na subpasta **On demand** (dentro de Updates em Anestesia, títulos sem data) são convertidos em episódios com vozes Google e publicados no feed de anestesia, com o título "On demand — …". Se existir na mesma pasta um PDF "<título do guião> — Resumo", o link aparece nas notas do episódio.
 
 1. lê os dois guiões do dia: as notícias (pasta **News by Claude**, "AAAA-MM-DD — Notícias") e o tema de anestesia (pasta **Updates em Anestesia**, "AAAA-MM-DD — Tema");
 2. junta-os num só episódio de 20 a 25 minutos, com as notícias primeiro, e converte o diálogo em áudio com o Azure Speech: a Ana com a voz **Raquel** e o Rui com a voz **Duarte**, ambas de português europeu;
@@ -71,7 +73,15 @@ O podcast não fica listado no Spotify, na Apple nem em nenhum diretório; só o
 
 ---
 
+### 7. Google Cloud Text-to-Speech (fins de semana e On demand)
+1. Em console.cloud.google.com, escolha o **mesmo projeto** da conta de serviço.
+2. **APIs e serviços → Biblioteca**: procure **Cloud Text-to-Speech API** e clique em **Ativar**.
+3. **Faturação**: associe uma conta de faturação ao projeto (é obrigatório, mesmo dentro do escalão gratuito de 4 milhões de caracteres WaveNet por mês).
+4. **Faturação → Orçamentos e alertas**: crie um orçamento de 1 € para este projeto, com alertas a 50%, 90% e 100%.
+5. No Drive, a subpasta **On demand** herda a partilha da pasta Updates em Anestesia; não é preciso partilhá-la de novo.
+6. O script nunca passa dos 3 500 000 caracteres Google por mês (variável `LIMITE_MENSAL_GOOGLE`).
+
 ## Manutenção
-- **Mudar as vozes**: crie as variáveis `VOZ_ANA` e `VOZ_RUI` com outro nome de voz do Azure (por exemplo `pt-PT-FernandaNeural`).
+- **Mudar as vozes**: crie as variáveis `VOZ_ANA` e `VOZ_RUI` com outro nome de voz do Azure (por exemplo `pt-PT-FernandaNeural`), e `VOZ_ANA_GOOGLE` e `VOZ_RUI_GOOGLE` com outra voz Google (por exemplo `pt-PT-Wavenet-B`). Sem estas variáveis, o script escolhe a primeira voz WaveNet pt-PT feminina e masculina.
 - **Refazer um episódio**: apague o release desse dia (em *Releases*) e corra o workflow manualmente com essa data.
 - O feed guarda os últimos 60 episódios.

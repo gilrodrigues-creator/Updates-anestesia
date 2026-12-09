@@ -2,10 +2,11 @@ name: Episódio diário
 
 on:
   schedule:
-    # De segunda a sexta (ao fim de semana os guiões são só para ler), de 15 em 15 minutos
-    # entre as 05:00 e as 07:45 UTC (06:00–08:45 em Lisboa no verão, 05:00–07:45 no inverno).
-    # Se o guião do dia ainda não existir, ou se o episódio já estiver publicado, sai sem fazer nada.
-    - cron: "*/15 5-7 * * 1-5"
+    # Todos os dias, de 15 em 15 minutos. Em cada execução:
+    #  - procura os guiões do dia (de segunda a sexta com Azure; ao fim de semana com Google WaveNet);
+    #  - procura guiões novos na subpasta "On demand" (Google WaveNet).
+    # Se não houver nada de novo, sai sem fazer nada (o repositório é público: minutos sem custo).
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       data:
@@ -43,6 +44,9 @@ jobs:
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           DRIVE_FOLDER_ID: ${{ vars.DRIVE_FOLDER_ID || '1hC8MrlZvz4XqrB-G4RpshvjW-HugFyKG' }}
           NEWS_FOLDER_ID: ${{ vars.NEWS_FOLDER_ID || '1Twd613ddA4pKRTM3OLHguNVnRrzaqTwR' }}
+          ON_DEMAND_FOLDER_ID: ${{ vars.ON_DEMAND_FOLDER_ID || '1hpRjaPYruHjnFknvtxireor812OzIvuK' }}
+          VOZ_ANA_GOOGLE: ${{ vars.VOZ_ANA_GOOGLE }}
+          VOZ_RUI_GOOGLE: ${{ vars.VOZ_RUI_GOOGLE }}
           PODCAST_EMAIL: ${{ vars.PODCAST_EMAIL }}
           VOZ_ANA: ${{ vars.VOZ_ANA }}
           VOZ_RUI: ${{ vars.VOZ_RUI }}
