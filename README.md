@@ -2,7 +2,13 @@
 
 Todos os dias, depois de os guiões aparecerem no Google Drive, este repositório faz o seguinte. De segunda a sexta as vozes são do Azure Speech; ao sábado e ao domingo, do Google Cloud Text-to-Speech (vozes WaveNet), para não gastar o limite gratuito do Azure.
 
-Além disso, os guiões guardados na subpasta **On demand** (dentro de Updates em Anestesia, títulos sem data) são convertidos em episódios com vozes Google e publicados no feed de anestesia, com o título "On demand — …". Se existir na mesma pasta um PDF "<título do guião> — Resumo", o link aparece nas notas do episódio.
+Organização das pastas no Drive (o script procura primeiro na subpasta do ano e, por compatibilidade, na pasta de cima):
+- **Updates em Anestesia / Episódios diários / AAAA**: guiões de anestesia ("AAAA-MM-DD — Tema");
+- **Updates em Anestesia / Resumos / AAAA**: resumos em PDF ("<título do guião> — Resumo.pdf"), dos episódios diários e On demand;
+- **Updates em Anestesia / On demand**: guiões On demand (títulos sem data);
+- **News by Claude / AAAA**: guiões de notícias ("AAAA-MM-DD — Notícias").
+
+Além disso, os guiões guardados na subpasta **On demand** (dentro de Updates em Anestesia, títulos sem data) são convertidos em episódios com vozes Google e publicados no feed de anestesia, com o título "On demand — …". Se existir em Resumos/AAAA um PDF "<título do guião> — Resumo", o link aparece nas notas do episódio.
 
 1. lê os dois guiões do dia: as notícias (pasta **News by Claude**, "AAAA-MM-DD — Notícias") e o tema de anestesia (pasta **Updates em Anestesia**, "AAAA-MM-DD — Tema");
 2. junta-os num só episódio de 20 a 25 minutos, com as notícias primeiro, e converte o diálogo em áudio com o Azure Speech: a Ana com a voz **Raquel** e o Rui com a voz **Duarte**, ambas de português europeu;

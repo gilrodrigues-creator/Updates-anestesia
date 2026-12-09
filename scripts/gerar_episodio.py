@@ -147,18 +147,50 @@ def _drive():
     return _DRIVE
 
 
-def obter_guiao_html(pasta, data_str, sufixo_teste=""):
-    """Devolve (titulo, html) do Google Doc da pasta cujo título começa pela data."""
+_SUBPASTAS = {}
+
+
+def subpasta(pai, nome):
+    """ID da subpasta `nome` dentro de `pai` (ou None se não existir)."""
+    if MODO_TESTE or not pai:
+        return None
+    chave = (pai, nome)
+    if chave not in _SUBPASTAS:
+        q = (f"'{pai}' in parents and trashed = false and "
+             f"mimeType = 'application/vnd.google-apps.folder' and name = '{nome}'")
+        fs = _drive().files().list(q=q, fields="files(id,name)").execute().get("files", [])
+        _SUBPASTAS[chave] = fs[0]["id"] if fs else None
+    return _SUBPASTAS[chave]
+
+
+def pastas_do_ano(raiz, ano, sub=None):
+    """Pastas onde procurar um ficheiro de um dado ano, da mais provável para a menos:
+    raiz/sub/ano (ou raiz/ano, sem sub) e, por compatibilidade, raiz/sub e raiz."""
+    base = subpasta(raiz, sub) if sub else raiz
+    candidatas = [subpasta(base, ano) if base else None, base, raiz]
+    vistas = []
+    for c in candidatas:
+        if c and c not in vistas:
+            vistas.append(c)
+    return vistas
+
+
+def obter_guiao_html(pastas, data_str, sufixo_teste=""):
+    """Devolve (titulo, html) do Google Doc cujo título começa pela data, procurando nas pastas dadas."""
     if MODO_TESTE:
         p = RAIZ / "teste" / f"{data_str}{sufixo_teste}.html"
         return (f"{data_str} — Teste{sufixo_teste}", p.read_text(encoding="utf-8")) if p.exists() else (None, None)
 
     drive = _drive()
-    q = (f"'{pasta}' in parents and trashed = false and "
-         f"mimeType = 'application/vnd.google-apps.document' and name contains '{data_str}'")
-    res = drive.files().list(q=q, fields="files(id,name,createdTime)",
-                             orderBy="createdTime desc").execute()
-    ficheiros = [f for f in res.get("files", []) if f["name"].startswith(data_str)]
+    ficheiros = []
+    for pasta in ([pastas] if isinstance(pastas, str) else pastas):
+        q = (f"'{pasta}' in parents and trashed = false and "
+             f"mimeType = 'application/vnd.google-apps.document' and name contains '{data_str}'")
+        res = drive.files().list(q=q, fields="files(id,name,createdTime)",
+                                 orderBy="createdTime desc").execute()
+        ficheiros = [f for f in res.get("files", []) if f["name"].startswith(data_str)]
+        if ficheiros:
+            break
     if not ficheiros:
         return None, None
     f = ficheiros[0]
@@ -181,20 +213,22 @@ def exportar_html(file_id):
     return _drive().files().export(fileId=file_id, mimeType="text/html").execute().decode("utf-8")
 
 
-def link_resumo(pasta, titulo_doc):
-    """Procura na pasta o resumo em PDF do episódio ("<título> — Resumo") e devolve o link."""
-    if MODO_TESTE or not pasta:
+def link_resumo(ano, titulo_doc):
+    """Procura o resumo em PDF do episódio ("<título> — Resumo") em Resumos/<ano> e devolve o link."""
+    raiz = os.environ.get("DRIVE_FOLDER_ID", "")
+    if MODO_TESTE or not raiz:
         return ""
     nome = titulo_doc.replace("'", "\\'")
-    q = (f"'{pasta}' in parents and trashed = false and mimeType = 'application/pdf' "
-         f"and name contains '{nome}'")
     try:
-        res = _drive().files().list(q=q, fields="files(id,name)").execute()
+        for pasta in pastas_do_ano(raiz, ano, "Resumos"):
+            q = (f"'{pasta}' in parents and trashed = false and mimeType = 'application/pdf' "
+                 f"and name contains '{nome}'")
+            fs = _drive().files().list(q=q, fields="files(id,name)").execute().get("files", [])
+            if fs:
+                return f"https://drive.google.com/file/d/{fs[0]['id']}/view"
     except Exception as e:  # o resumo é opcional
         log(f"Não consegui procurar o resumo: {e}")
-        return ""
-    fs = res.get("files", [])
-    return f"https://drive.google.com/file/d/{fs[0]['id']}/view" if fs else ""
+    return ""
 
 
 def extrair(html_doc):
@@ -536,9 +570,9 @@ def usado_no_mes(mes, motor, excluir=()):
     return total
 
 
-def descricao_com_links(texto, titulo_doc, pasta):
+def descricao_com_links(texto, titulo_doc, ano):
     linhas = [texto.strip()] if texto.strip() else []
-    resumo = link_resumo(pasta, titulo_doc)
+    resumo = link_resumo(ano, titulo_doc)
     if resumo:
         linhas.append(f"Resumo do episódio (apresentação): {resumo}")
     doc_id = _ULTIMO_ID.get(titulo_doc)
@@ -559,8 +593,9 @@ def episodios_diarios(data_str, lisboa):
         return 0
 
     # O guião de anestesia é guardado depois do das notícias: quando existe, os dois estão prontos.
-    pasta_anest = os.environ[anest["pasta_env"]]
-    titulo_doc, html_doc = obter_guiao_html(pasta_anest, data_str)
+    ano = data_str[:4]
+    pastas_anest = pastas_do_ano(os.environ[anest["pasta_env"]], ano, "Episódios diários")
+    titulo_doc, html_doc = obter_guiao_html(pastas_anest, data_str)
     if not html_doc:
         log("Ainda não há guião de anestesia para esta data. Tento na próxima execução.")
         return 0
@@ -584,15 +619,16 @@ def episodios_diarios(data_str, lisboa):
             log("Não há caracteres suficientes este mês para o tema de anestesia. Sem áudio hoje.")
             return 0
         descricao = descricao_com_links((area + "\n\n" if area else "") + " ".join(pontos),
-                                        titulo_doc, pasta_anest)
+                                        titulo_doc, ano)
         disponivel -= publicar_episodio(anest, data_str, titulo_doc, falas, descricao, lisboa, motor)
 
     # 2) Notícias (com o que sobrar do limite)
     if feito_news:
         log("O episódio de notícias de hoje já existe.")
         return 0
-    titulo_news, html_news = obter_guiao_html(os.environ.get(news["pasta_env"], ""), data_str, "-noticias") \
-        if os.environ.get(news["pasta_env"]) else (None, None)
+    raiz_news = os.environ.get(news["pasta_env"], "")
+    titulo_news, html_news = obter_guiao_html(pastas_do_ano(raiz_news, ano) if not MODO_TESTE else raiz_news,
+                                              data_str, "-noticias") if raiz_news else (None, None)
     if not html_news:
         log("Não encontrei o guião de notícias de hoje; hoje não há episódio de notícias.")
         return 0
@@ -636,7 +672,7 @@ def episodios_on_demand(lisboa):
         titulo_ep = titulo if titulo.lower().startswith("on demand") else f"On demand — {titulo}"
         _ULTIMO_ID[titulo] = file_id
         descricao = descricao_com_links((area + "\n\n" if area else "") + " ".join(pontos),
-                                        titulo, ON_DEMAND_FOLDER_ID)
+                                        titulo, mes[:4])
         log(f"On demand «{titulo}»: {len(falas)} falas, {caracteres(falas)} caracteres.")
         publicar_episodio(anest, mes, titulo_ep, falas, descricao, lisboa, "google",
                           tag=tag, nome_mp3=f"on-demand-{file_id[:16]}.mp3")
