@@ -38,5 +38,18 @@ Guião e referências: https://docs.google.com/document/d/1mBYDy2tzLz6THCzVvR_Ug
       <itunes:duration>857</itunes:duration>
       <itunes:explicit>false</itunes:explicit>
     </item>
+    <item>
+      <title>2026-12-07 — TIVA ou anestesia inalatória? O ensaio VITAL</title>
+      <description>Anestesia geral · ensaio clínico grande (VITAL, JAMA 2026)
+
+VITAL: 2508 doentes com 50 anos ou mais, cirurgia major não cardíaca eletiva, 49 hospitais do Reino Unido, ensaio pragmático e aberto. Dias vivo e em casa aos 30 dias: 22,5 com TIVA vs 22,4 com halogenado (IRR 1,00; IC 95% 0,99–1,02). Sem diferenças em dias em casa aos 90 dias, QoR-15, complicações major, delirium ao 3.º dia e mortalidade até aos 6 meses. Menos náuseas/vómitos no 1.º dia com TIVA (26,8% vs 36,1%), resultado exploratório; TIVA veio acompanhada de mais perfusões de opioide e monitorização de profundidade. Dois casos de consciência intraoperatória, ambos com TIVA; para mortalidade e eventos raros, o estudo não tem potência para conclusões firmes.
+
+Guião e referências: https://docs.google.com/document/d/1_OxVA-fSN7q1r4i1AW4me_Mio33HxbDtLn_hBAky_Qg/edit</description>
+      <guid isPermaLink="false">ep-2026-12-07</guid>
+      <pubDate>Mon, 07 Dec 2026 07:00:00 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-07/updates-anestesia-2026-12-07.mp3" length="8005292" type="audio/mpeg" />
+      <itunes:duration>667</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
   </channel>
 </rss>
