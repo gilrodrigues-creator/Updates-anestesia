@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0">
+  <channel>
+    <title>Notícias do Dia</title>
+    <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
+    <language>pt-PT</language>
+    <description>Apanhado diário (de segunda a sexta) das notícias de Portugal e do mundo, do desporto e do ténis, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA a partir de órgãos de comunicação social credíveis.</description>
+    <itunes:author>Notícias do Dia</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <itunes:image href="https://gilrodrigues-creator.github.io/updates-anestesia/noticias-cover.jpg" />
+    <image>
+      <url>https://gilrodrigues-creator.github.io/updates-anestesia/noticias-cover.jpg</url>
+      <title>Notícias do Dia</title>
+      <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
+    </image>
+    <itunes:category text="News">
+      <itunes:category text="Daily News" />
+    </itunes:category>
+    <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/noticias.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>2026-12-09 — Notícias</title>
+      <description>Sporting empata em Roma · Porto joga hoje em Anfield · Ciberataque limitado a um portal · AfD lidera um estado alemão</description>
+      <guid isPermaLink="false">news-2026-12-09</guid>
+      <pubDate>Wed, 09 Dec 2026 06:31:33 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/news-2026-12-09/noticias-2026-12-09.mp3" length="4552172" type="audio/mpeg" />
+      <itunes:duration>379</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+  </channel>
+</rss>

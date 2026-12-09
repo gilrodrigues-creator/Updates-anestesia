@@ -4,7 +4,7 @@
     <title>Updates em Anestesia</title>
     <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
     <language>pt-PT</language>
-    <description>Episódios diários de 10 a 15 minutos sobre evidência e guidelines em anestesiologia, em diálogo. Guiões e vozes gerados por IA; não substituem a leitura das fontes.</description>
+    <description>Episódios diários (de segunda a sexta) sobre evidência e guidelines em anestesiologia, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA; não substituem a leitura das fontes.</description>
     <itunes:author>Updates em Anestesia</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -17,11 +17,16 @@
     <itunes:category text="Health &amp; Fitness">
       <itunes:category text="Medicine" />
     </itunes:category>
-    <itunes:owner>
-      <itunes:name>Updates em Anestesia</itunes:name>
-      <itunes:email>gilrodrigues.anestesiologia@gmail.com</itunes:email>
-    </itunes:owner>
     <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>2026-12-09 — Decúbito lateral no recobro pediátrico: o ensaio da JAMA Pediatrics</title>
+      <description>Pediatria · estudo novo (ensaio aleatorizado multicêntrico)</description>
+      <guid isPermaLink="false">ep-2026-12-09</guid>
+      <pubDate>Wed, 09 Dec 2026 06:31:23 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-09/updates-anestesia-2026-12-09.mp3" length="10466828" type="audio/mpeg" />
+      <itunes:duration>872</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
     <item>
       <title>2026-12-08 — Bloqueio neuromuscular profundo na laparoscopia: o ensaio EURO-relax</title>
       <description>Notícias do dia (atualidade e desporto) + Farmacologia / anestesia geral · estudo novo (RCT multicêntrico)</description>
