@@ -1,5 +1,17 @@
 [
   {
+    "tag": "od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM",
+    "titulo": "On demand — Teste das vozes WaveNet",
+    "descricao": "Teste técnico · episódio On demand\n\nEpisódio de teste das vozes Google WaveNet.\n\nGuião e referências: https://docs.google.com/document/d/14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/edit",
+    "pubDate": "Wed, 09 Dec 2026 15:24:04 +0000",
+    "url": "https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/on-demand-14Cc9bu6DlzpQhJM.mp3",
+    "bytes": 596780,
+    "duracao": 49,
+    "caracteres": 736,
+    "motor": "google",
+    "mes": "2026-12"
+  },
+  {
     "tag": "ep-2026-12-09",
     "titulo": "2026-12-09 — Decúbito lateral no recobro pediátrico: o ensaio da JAMA Pediatrics",
     "descricao": "Pediatria · estudo novo (ensaio aleatorizado multicêntrico)",

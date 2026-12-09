@@ -4,7 +4,7 @@
     <title>Updates em Anestesia</title>
     <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
     <language>pt-PT</language>
-    <description>Episódios diários (de segunda a sexta) sobre evidência e guidelines em anestesiologia, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA; não substituem a leitura das fontes.</description>
+    <description>Episódios diários e On demand sobre evidência e guidelines em anestesiologia, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA; não substituem a leitura das fontes.</description>
     <itunes:author>Updates em Anestesia</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -18,6 +18,19 @@
       <itunes:category text="Medicine" />
     </itunes:category>
     <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>On demand — Teste das vozes WaveNet</title>
+      <description>Teste técnico · episódio On demand
+
+Episódio de teste das vozes Google WaveNet.
+
+Guião e referências: https://docs.google.com/document/d/14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/edit</description>
+      <guid isPermaLink="false">od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM</guid>
+      <pubDate>Wed, 09 Dec 2026 15:24:04 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/on-demand-14Cc9bu6DlzpQhJM.mp3" length="596780" type="audio/mpeg" />
+      <itunes:duration>49</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
     <item>
       <title>2026-12-09 — Decúbito lateral no recobro pediátrico: o ensaio da JAMA Pediatrics</title>
       <description>Pediatria · estudo novo (ensaio aleatorizado multicêntrico)</description>
