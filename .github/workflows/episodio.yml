@@ -47,7 +47,15 @@ jobs:
       - name: Instalar dependências
         run: |
           pip install -r requirements.txt
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          # O ffmpeg às vezes falha a instalar por um problema passageiro nos servidores
+          # de pacotes do GitHub: tenta até 4 vezes antes de desistir.
+          for i in 1 2 3 4; do
+            which ffmpeg && break
+            sudo apt-get update -q && sudo apt-get install -y -q --fix-missing ffmpeg && break
+            echo "Falhou a instalação do ffmpeg (tentativa $i); nova tentativa daqui a 30 s…"
+            sleep 30
+          done
+          which ffmpeg
 
       - name: Apagar episódios pedidos
         if: ${{ github.event.inputs.apagar != '' }}
