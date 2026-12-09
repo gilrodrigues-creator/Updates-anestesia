@@ -90,5 +90,6 @@ jobs:
             echo "Sem alterações ao feed."
           else
             git commit -m "Episódios $(date -u +%F)"
+            git pull --rebase origin main
             git push
           fi
