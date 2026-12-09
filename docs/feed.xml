@@ -19,34 +19,12 @@
     </itunes:category>
     <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/feed.xml" rel="self" type="application/rss+xml" />
     <item>
-      <title>On demand — Teste das vozes WaveNet</title>
-      <description>Teste técnico · episódio On demand
-
-Episódio de teste das vozes Google WaveNet.
-
-Guião e referências: https://docs.google.com/document/d/14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/edit</description>
-      <guid isPermaLink="false">od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM</guid>
-      <pubDate>Wed, 09 Dec 2026 15:24:04 +0000</pubDate>
-      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/od-14Cc9bu6DlzpQhJM6R4OfclbMD41DJdGaGlZfeB5rMQM/on-demand-14Cc9bu6DlzpQhJM.mp3" length="596780" type="audio/mpeg" />
-      <itunes:duration>49</itunes:duration>
-      <itunes:explicit>false</itunes:explicit>
-    </item>
-    <item>
       <title>2026-12-09 — Decúbito lateral no recobro pediátrico: o ensaio da JAMA Pediatrics</title>
       <description>Pediatria · estudo novo (ensaio aleatorizado multicêntrico)</description>
       <guid isPermaLink="false">ep-2026-12-09</guid>
       <pubDate>Wed, 09 Dec 2026 06:31:23 +0000</pubDate>
       <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-09/updates-anestesia-2026-12-09.mp3" length="10466828" type="audio/mpeg" />
       <itunes:duration>872</itunes:duration>
-      <itunes:explicit>false</itunes:explicit>
-    </item>
-    <item>
-      <title>2026-12-08 — Bloqueio neuromuscular profundo na laparoscopia: o ensaio EURO-relax</title>
-      <description>Notícias do dia (atualidade e desporto) + Farmacologia / anestesia geral · estudo novo (RCT multicêntrico)</description>
-      <guid isPermaLink="false">ep-2026-12-08</guid>
-      <pubDate>Tue, 08 Dec 2026 11:05:45 +0000</pubDate>
-      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/ep-2026-12-08/updates-anestesia-2026-12-08.mp3" length="15559820" type="audio/mpeg" />
-      <itunes:duration>1296</itunes:duration>
       <itunes:explicit>false</itunes:explicit>
     </item>
   </channel>

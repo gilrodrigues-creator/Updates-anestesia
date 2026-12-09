@@ -97,6 +97,8 @@ LIMITE_MENSAL = int(os.environ.get("LIMITE_MENSAL") or 490000)
 LIMITE_MENSAL_GOOGLE = int(os.environ.get("LIMITE_MENSAL_GOOGLE") or 3500000)
 ON_DEMAND_FOLDER_ID = os.environ.get("ON_DEMAND_FOLDER_ID") or ""
 MAX_ON_DEMAND_POR_EXECUCAO = 2
+APENAS_ANESTESIA = os.environ.get("APENAS_ANESTESIA") == "1"   # refazer um dia sem as notícias
+MOTOR_FORCADO = (os.environ.get("MOTOR") or "").strip().lower()  # "azure" ou "google"
 
 
 def log(msg):
@@ -537,12 +539,17 @@ def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa, motor
         log(f"[{cfg['titulo']}] Áudio: {dur // 60} min {dur % 60} s, {tamanho / 1e6:.1f} MB")
         url = publicar_release(tag, titulo_doc, mp3)
 
+    agora = dt.datetime.now(lisboa)
+    quando = agora
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data_str) and data_str < agora.strftime("%Y-%m-%d"):
+        # episódio refeito de um dia anterior: fica no feed na data original, às 07:00
+        quando = dt.datetime.fromisoformat(data_str + "T07:00:00").replace(tzinfo=lisboa)
     episodios = [e for e in ler_episodios(cfg) if e["tag"] != tag]
     episodios.insert(0, {
         "tag": tag,
         "titulo": titulo_doc,
         "descricao": descricao.strip() or titulo_doc,
-        "pubDate": email.utils.format_datetime(dt.datetime.now(lisboa)),
+        "pubDate": email.utils.format_datetime(quando),
         "url": url,
         "bytes": tamanho,
         "duracao": dur,
@@ -550,6 +557,7 @@ def publicar_episodio(cfg, data_str, titulo_doc, falas, descricao, lisboa, motor
         "motor": motor,
         "mes": dt.datetime.now(lisboa).strftime("%Y-%m"),
     })
+    episodios.sort(key=lambda e: email.utils.parsedate_to_datetime(e["pubDate"]), reverse=True)
     cfg["json"].write_text(json.dumps(episodios, ensure_ascii=False, indent=2))
     escrever_feed(cfg, episodios)
     log(f"[{cfg['titulo']}] Feed atualizado.")
@@ -585,9 +593,11 @@ def episodios_diarios(data_str, lisboa):
     anest, news = PODCASTS["anestesia"], PODCASTS["noticias"]
     fim_de_semana = dt.date.fromisoformat(data_str).weekday() >= 5
     motor = "google" if fim_de_semana else "azure"
+    if MOTOR_FORCADO in ("azure", "google"):
+        motor = MOTOR_FORCADO
 
     feito_anest = release_existe(anest["tag"] + data_str)
-    feito_news = release_existe(news["tag"] + data_str)
+    feito_news = APENAS_ANESTESIA or release_existe(news["tag"] + data_str)
     if feito_anest and feito_news:
         log("Os dois episódios de hoje já foram publicados.")
         return 0
@@ -623,6 +633,9 @@ def episodios_diarios(data_str, lisboa):
         disponivel -= publicar_episodio(anest, data_str, titulo_doc, falas, descricao, lisboa, motor)
 
     # 2) Notícias (com o que sobrar do limite)
+    if APENAS_ANESTESIA:
+        log("Pedido só o episódio de anestesia; notícias ignoradas.")
+        return 0
     if feito_news:
         log("O episódio de notícias de hoje já existe.")
         return 0

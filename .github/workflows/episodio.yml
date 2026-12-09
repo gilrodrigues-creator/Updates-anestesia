@@ -13,6 +13,18 @@ on:
         description: "Data do guião (AAAA-MM-DD). Vazio = hoje."
         required: false
         default: ""
+      apenas_anestesia:
+        description: "Só o episódio de anestesia (1 = sim)"
+        required: false
+        default: ""
+      motor:
+        description: "Forçar o motor de voz (azure ou google). Vazio = automático."
+        required: false
+        default: ""
+      apagar:
+        description: "Releases a apagar antes de gerar (tags separadas por espaços)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -37,6 +49,16 @@ jobs:
           pip install -r requirements.txt
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
+      - name: Apagar episódios pedidos
+        if: ${{ github.event.inputs.apagar != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APAGAR: ${{ github.event.inputs.apagar }}
+        run: |
+          for t in $APAGAR; do
+            gh release delete "$t" --cleanup-tag -y --repo "$GITHUB_REPOSITORY" && echo "Apagado: $t" || echo "Não encontrei: $t"
+          done
+
       - name: Gerar e publicar episódio
         env:
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
@@ -54,6 +76,8 @@ jobs:
           VELOCIDADE_RUI: ${{ vars.VELOCIDADE_RUI }}
           PUBLICAR_EMAIL: ${{ vars.PUBLICAR_EMAIL }}
           DATA_EPISODIO: ${{ github.event.inputs.data }}
+          APENAS_ANESTESIA: ${{ github.event.inputs.apenas_anestesia }}
+          MOTOR: ${{ github.event.inputs.motor }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/gerar_episodio.py
 
