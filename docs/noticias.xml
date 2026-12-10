@@ -4,7 +4,7 @@
     <title>Notícias do Dia</title>
     <link>https://gilrodrigues-creator.github.io/updates-anestesia/</link>
     <language>pt-PT</language>
-    <description>Apanhado diário (de segunda a sexta) das notícias de Portugal e do mundo, do desporto e do ténis, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA a partir de órgãos de comunicação social credíveis.</description>
+    <description>Apanhado diário das notícias de Portugal e do mundo, do desporto e do ténis, em diálogo entre a Ana e o Rui. Guiões e vozes gerados por IA a partir de órgãos de comunicação social credíveis.</description>
     <itunes:author>Notícias do Dia</itunes:author>
     <itunes:explicit>false</itunes:explicit>
     <itunes:type>episodic</itunes:type>
@@ -18,6 +18,15 @@
       <itunes:category text="Daily News" />
     </itunes:category>
     <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/noticias.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>2026-12-10 — Notícias</title>
+      <description>Porto faz história em Anfield · Orçamento a caminho de Belém · Votação decisiva em Israel · Arranca a Next Gen ATP Finals</description>
+      <guid isPermaLink="false">news-2026-12-10</guid>
+      <pubDate>Thu, 10 Dec 2026 06:31:49 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/news-2026-12-10/noticias-2026-12-10.mp3" length="4545548" type="audio/mpeg" />
+      <itunes:duration>378</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
     <item>
       <title>2026-12-09 — Notícias</title>
       <description>Sporting empata em Roma · Porto joga hoje em Anfield · Ciberataque limitado a um portal · AfD lidera um estado alemão</description>
