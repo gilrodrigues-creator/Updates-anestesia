@@ -19,6 +19,15 @@
     </itunes:category>
     <atom:link href="https://gilrodrigues-creator.github.io/updates-anestesia/noticias.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>2026-12-11 — Notícias</title>
+      <description>Eisenkot é o novo primeiro-ministro de Israel · Orçamento pronto para Belém · Risco de pobreza sobe para 16,6% · Benfica goleia o OFI Creta</description>
+      <guid isPermaLink="false">news-2026-12-11</guid>
+      <pubDate>Fri, 11 Dec 2026 06:27:11 +0000</pubDate>
+      <enclosure url="https://github.com/gilrodrigues-creator/updates-anestesia/releases/download/news-2026-12-11/noticias-2026-12-11.mp3" length="4646348" type="audio/mpeg" />
+      <itunes:duration>387</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+    <item>
       <title>2026-12-10 — Notícias</title>
       <description>Porto faz história em Anfield · Orçamento a caminho de Belém · Votação decisiva em Israel · Arranca a Next Gen ATP Finals</description>
       <guid isPermaLink="false">news-2026-12-10</guid>
